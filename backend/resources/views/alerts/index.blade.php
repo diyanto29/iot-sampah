@@ -21,7 +21,7 @@
                         </span>
                     @endif
                 </div>
-                <span class="text-[11px] text-slate-400 mt-1 block">Tong mencapai batas $\ge 90\%$</span>
+                <span class="text-[11px] text-slate-400 mt-1 block">Tong mencapai batas ≥ 90%</span>
             </div>
             <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
                 <i data-lucide="alert-octagon" class="w-6 h-6"></i>
@@ -82,7 +82,7 @@
                     <tr>
                         <th class="py-3 px-3.5">Waktu Kejadian</th>
                         <th class="py-3 px-3.5">Tempat Sampah</th>
-                        <th class="py-3 px-3.5">Kompartemen</th>
+                        <th class="py-3 px-3.5">Tong Sampah</th>
                         <th class="py-3 px-3.5">Kapasitas</th>
                         <th class="py-3 px-3.5">Status Tiket</th>
                         <th class="py-3 px-3.5">Petugas Penangan</th>
@@ -107,11 +107,11 @@
                                     </span>
                                 @elseif($alert->compartment === 'residu')
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                        <i data-lucide="trash-2" class="w-3 h-3"></i> RESIDU / B3
+                                        <i data-lucide="cross" class="w-3 h-3"></i> LIMBAH MEDIS
                                     </span>
                                 @else
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                                        <i data-lucide="package" class="w-3 h-3"></i> DAUR ULANG
+                                        <i data-lucide="package" class="w-3 h-3"></i> NON-ORGANIK
                                     </span>
                                 @endif
                             </td>
@@ -195,7 +195,7 @@
                         <strong class="font-mono text-slate-800" id="modalBinId">-</strong>
                     </div>
                     <div class="flex justify-between">
-                        <span class="text-slate-500">Kompartemen:</span>
+                        <span class="text-slate-500">Tong Sampah:</span>
                         <strong class="uppercase text-slate-800" id="modalCompartment">-</strong>
                     </div>
                     <div class="flex justify-between">

@@ -189,8 +189,78 @@ void setup() {
   Serial.println("\n[WIFI] Terhubung!");
 }
 
+void ambilFotoDanPrediksi() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[PREDICT] WiFi belum terhubung.");
+    return;
+  }
+
+  camera_fb_t* fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("[CAMERA] Gagal mengambil frame foto!");
+    return;
+  }
+
+  Serial.printf("[CAMERA] Frame diambil (%u bytes), mengirim ke %s...\n", fb->len, predictApiUrl);
+
+  String boundary = "----SmartWasteESP32Boundary";
+  String head = "--" + boundary + "\r\n"
+                "Content-Disposition: form-data; name=\"device_id\"\r\n\r\n"
+                "BIN-01\r\n"
+                "--" + boundary + "\r\n"
+                "Content-Disposition: form-data; name=\"file\"; filename=\"esp32_capture.jpg\"\r\n"
+                "Content-Type: image/jpeg\r\n\r\n";
+  String tail = "\r\n--" + boundary + "--\r\n";
+
+  size_t totalLen = head.length() + fb->len + tail.length();
+  uint8_t* payload = (uint8_t*) malloc(totalLen);
+  if (!payload) {
+    Serial.println("[PREDICT] Memori tidak cukup untuk payload HTTP!");
+    esp_camera_fb_return(fb);
+    return;
+  }
+
+  memcpy(payload, head.c_str(), head.length());
+  memcpy(payload + head.length(), fb->buf, fb->len);
+  memcpy(payload + head.length() + fb->len, tail.c_str(), tail.length());
+  esp_camera_fb_return(fb);
+
+  HTTPClient http;
+  http.setTimeout(15000);
+  http.begin(predictApiUrl);
+  http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+
+  int httpCode = http.POST(payload, totalLen);
+  free(payload);
+
+  if (httpCode > 0) {
+    String resp = http.getString();
+    Serial.printf("[PREDICT] HTTP %d -> %s\n", httpCode, resp.c_str());
+
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, resp);
+    if (!err && doc["kategori"].is<const char*>()) {
+      const char* kategori = doc["kategori"];
+      bukaTutupTong(kategori);
+    }
+  } else {
+    Serial.printf("[PREDICT] HTTP POST gagal: %s\n", http.errorToString(httpCode).c_str());
+  }
+
+  http.end();
+}
+
 void loop() {
-  // Ambil frame dan kirim ke AI jika dipicu
+  // Pemicu manual lewat Serial Monitor: ketik 'p' (foto & prediksi) atau 't' (kirim telemetri)
+  if (Serial.available()) {
+    char cmd = Serial.read();
+    if (cmd == 'p' || cmd == 'P') {
+      ambilFotoDanPrediksi();
+    } else if (cmd == 't' || cmd == 'T') {
+      kirimTelemetriKapasitas();
+    }
+  }
+
   // Kirim data telemetri kapasitas setiap 30 detik
   if (millis() - lastTelemetryTime > 30000) {
     kirimTelemetriKapasitas();

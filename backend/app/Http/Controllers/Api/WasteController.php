@@ -16,7 +16,7 @@ class WasteController extends Controller
 
     public function __construct()
     {
-        $this->aiServiceUrl = env('AI_SERVICE_URL', 'http://127.0.0.1:8001/detect');
+        $this->aiServiceUrl = (string) config('services.ai.url', 'http://127.0.0.1:8001/detect');
     }
 
     public function predict(Request $request)
@@ -42,9 +42,9 @@ class WasteController extends Controller
 
         $aiResult = null;
 
-        // 1. Coba hubungi Microservice Python AI Worker jika aktif (timeout singkat 3 detik)
+        // 1. Coba hubungi Microservice Python AI Worker jika aktif (timeout 10 detik untuk inferensi CPU)
         try {
-            $response = Http::timeout(3)->attach(
+            $response = Http::timeout(10)->attach(
                 'file',
                 file_get_contents($file->getRealPath()),
                 $file->getClientOriginalName()
@@ -67,7 +67,7 @@ class WasteController extends Controller
         $confidence = (float)($aiResult['confidence'] ?? 0.88);
         $activeServo = $aiResult['active_servo'] ?? ($kategori === 'organik' ? 'SERVO_1' : ($kategori === 'residu' ? 'SERVO_3' : 'SERVO_2'));
         $targetBin = $aiResult['target_bin'] ?? ($kategori === 'organik' ? 1 : ($kategori === 'residu' ? 3 : 2));
-        $servoAction = $aiResult['servo_action'] ?? ($kategori === 'organik' ? 'BUKA TUTUP TONG 1 (ORGANIK)' : ($kategori === 'residu' ? 'BUKA TUTUP TONG 3 (RESIDU)' : 'BUKA TUTUP TONG 2 (DAUR ULANG)'));
+        $servoAction = $aiResult['servo_action'] ?? ($kategori === 'organik' ? 'BUKA TUTUP TONG 1 (ORGANIK)' : ($kategori === 'residu' ? 'BUKA TUTUP TONG 3 (LIMBAH MEDIS)' : 'BUKA TUTUP TONG 2 (NON-ORGANIK)'));
         $servoStates = $aiResult['servo_states'] ?? [
             'servo_1' => $kategori === 'organik' ? 90 : 0,
             'servo_2' => $kategori === 'anorganik' ? 90 : 0,
@@ -106,10 +106,43 @@ class WasteController extends Controller
     {
         $filename = strtolower($file->getClientOriginalName() ?? '');
 
-        // A. Semantic Filename Hints
-        $organicWords = ['daun', 'leaf', 'buah', 'sayur', 'kulit', 'pisang', 'apel', 'jeruk', 'organik', 'makanan', 'bunga', 'ranting', 'centipede', 'xivfn5rttihgzso'];
-        $residuWords = ['rinso', 'sachet', 'refill', 'baterai', 'battery', 'styrofoam', 'kabel', 'charger', 'macbook', 'laptop', 'mouse', 'modem', 'b3', 'residu', 'lampu', 'images.jpeg'];
-        $anorganikWords = ['botol', 'bottle', 'sprite', 'aqua', 'le_minerale', 'plastik', 'plastic', 'piring', 'plate', 'dish', 'tray', 'bowl', 'mangkuk', 'gelas', 'kaleng', 'can', 'kardus', 'cardboard', 'carton', 'dus', 'box', 'kertas', 'paper', 'daur_ulang', 'images-2.jpeg'];
+        // A. Semantic Filename Hints (Urutan: Limbah Medis -> Non-Organik -> Organik)
+        $medicalWords = [
+            'medis', 'limbah_medis', 'jarum', 'suntik', 'syringe', 'benda_tajam',
+            'infus', 'selang', 'perban', 'bandage', 'kasa', 'gauze', 'hansaplast', 'hansanplas', 'plester',
+            'sarung_tangan', 'handscoon', 'masker', 'mask', 'spesimen', 'cairan_tubuh',
+            'obat', 'kimia_medis', 'residu'
+        ];
+        $nonOrganicWords = [
+            'anorganik', 'non_organik', 'nonorganik', 'botol', 'bottle', 'gelas', 'kresek', 'kantong',
+            'kemasan', 'plastik', 'plastic', 'sachet', 'bungkus', 'rinso', 'kaleng', 'can',
+            'besi', 'logam', 'metal', 'kaca', 'glass', 'ban', 'tire', 'kabel', 'cable',
+            'piring', 'plate', 'kardus', 'cardboard', 'kertas', 'paper', 'daur_ulang'
+        ];
+        $organicWords = [
+            'organik', 'daun', 'leaf', 'sayur', 'buah', 'kulit', 'makanan', 'ampas', 'kopi', 'teh',
+            'ranting', 'rumput', 'telur', 'tulang', 'ikan', 'ayam', 'pisang', 'apel', 'jeruk', 'bunga'
+        ];
+
+        foreach ($medicalWords as $w) {
+            if (str_contains($filename, $w)) {
+                return [
+                    'kategori' => 'residu',
+                    'confidence' => 0.98,
+                    'detection_source' => 'semantic_analysis (limbah medis)',
+                ];
+            }
+        }
+
+        foreach ($nonOrganicWords as $w) {
+            if (str_contains($filename, $w)) {
+                return [
+                    'kategori' => 'anorganik',
+                    'confidence' => 0.98,
+                    'detection_source' => 'semantic_analysis (non-organik)',
+                ];
+            }
+        }
 
         foreach ($organicWords as $w) {
             if (str_contains($filename, $w)) {
@@ -117,26 +150,6 @@ class WasteController extends Controller
                     'kategori' => 'organik',
                     'confidence' => 0.97,
                     'detection_source' => 'semantic_analysis (organik)',
-                ];
-            }
-        }
-
-        foreach ($residuWords as $w) {
-            if (str_contains($filename, $w)) {
-                return [
-                    'kategori' => 'residu',
-                    'confidence' => 0.98,
-                    'detection_source' => 'semantic_analysis (residu & b3)',
-                ];
-            }
-        }
-
-        foreach ($anorganikWords as $w) {
-            if (str_contains($filename, $w)) {
-                return [
-                    'kategori' => 'anorganik',
-                    'confidence' => 0.98,
-                    'detection_source' => 'semantic_analysis (daur ulang)',
                 ];
             }
         }
@@ -181,7 +194,7 @@ class WasteController extends Controller
                         }
                     }
                 }
-                imagedestroy($img);
+                unset($img);
 
                 $greenRatio = $totalSampled > 0 ? ($greenPixels / $totalSampled) : 0;
                 $brownRatio = $totalSampled > 0 ? ($brownPixels / $totalSampled) : 0;
@@ -278,15 +291,15 @@ class WasteController extends Controller
         }
 
         // Peringatan Telegram
-        $telegramToken = env('TELEGRAM_BOT_TOKEN');
-        $telegramChatId = env('TELEGRAM_CHAT_ID');
+        $telegramToken = config('services.telegram.bot_token');
+        $telegramChatId = config('services.telegram.chat_id');
 
         if ($telegramToken && $telegramChatId && ($orgPct >= 90.0 || $anorgPct >= 90.0 || $resPct >= 90.0)) {
-            $msg = "⚠️ *PERINGATAN KAPASITAS TEMPAT SAMPAH (3 KOMPARTEMEN)!*\n";
+            $msg = "⚠️ *PERINGATAN KAPASITAS 3 TONG SAMPAH!*\n";
             $msg .= "ID Titik: `{$deviceId}`\n";
-            if ($orgPct >= 90.0) $msg .= "🟢 *Kompartemen Organik PENUH:* {$orgPct}%\n";
-            if ($anorgPct >= 90.0) $msg .= "🔵 *Kompartemen Anorganik/Daur Ulang PENUH:* {$anorgPct}%\n";
-            if ($resPct >= 90.0) $msg .= "🔴 *Kompartemen Residu/B3 PENUH:* {$resPct}%\n";
+            if ($orgPct >= 90.0) $msg .= "🟢 *Tong Sampah 1 (Organik) PENUH:* {$orgPct}%\n";
+            if ($anorgPct >= 90.0) $msg .= "🔵 *Tong Sampah 2 (Non-Organik) PENUH:* {$anorgPct}%\n";
+            if ($resPct >= 90.0) $msg .= "🔴 *Tong Sampah 3 (Limbah Medis) PENUH:* {$resPct}%\n";
             $msg .= "Waktu: " . now()->format('Y-m-d H:i:s');
 
             try {

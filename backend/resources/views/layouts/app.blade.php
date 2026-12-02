@@ -221,11 +221,11 @@
                 </div>
             </a>
 
-            <!-- Ekspor Laporan CSV -->
+            <!-- Ekspor Laporan PDF -->
             <a href="{{ route('reports.waste.export') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                 <div class="flex items-center gap-3">
-                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
-                    <span>Unduh Rekapitulasi (CSV)</span>
+                    <i data-lucide="file-text" class="w-4 h-4 text-rose-600"></i>
+                    <span>Unduh Rekapitulasi (PDF)</span>
                 </div>
                 <i data-lucide="download" class="w-3.5 h-3.5 text-slate-400"></i>
             </a>
@@ -454,7 +454,7 @@
             <!-- 3. TAB PRESET CEPAT -->
             <div id="tab-content-preset" class="hidden space-y-3">
                 <p class="text-xs text-slate-500 mb-2 leading-relaxed">
-                    Pilih sampel sampah tiruan untuk memverifikasi routing aktuator 3 kompartemen:
+                    Pilih sampel sampah tiruan untuk memverifikasi routing aktuator 3 Tong Sampah:
                 </p>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <button onclick="triggerSim('organik')" class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50/80 text-left transition interactive-card group shadow-2xs">
@@ -462,7 +462,7 @@
                             <i data-lucide="leaf" class="w-4 h-4"></i>
                         </div>
                         <span class="block font-black text-sm text-slate-900">1. Organik</span>
-                        <span class="text-xs text-slate-500 block mt-0.5">Daun, Buah & Sayur</span>
+                        <span class="text-xs text-slate-500 block mt-0.5">Sayur, Buah, Makanan, Daun &amp; Tulang</span>
                         <span class="text-xs text-emerald-700 font-bold block mt-2">Buka Servo 1 (90°)</span>
                     </button>
 
@@ -470,17 +470,17 @@
                         <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center mb-2.5 group-hover:scale-110 transition shadow-2xs">
                             <i data-lucide="recycle" class="w-4 h-4"></i>
                         </div>
-                        <span class="block font-black text-sm text-slate-900">2. Daur Ulang</span>
-                        <span class="text-xs text-slate-500 block mt-0.5">Botol PET, Kaleng & Kardus</span>
+                        <span class="block font-black text-sm text-slate-900">2. Non-Organik</span>
+                        <span class="text-xs text-slate-500 block mt-0.5">Plastik, Kresek, Kaleng, Kaca, Ban &amp; Kabel</span>
                         <span class="text-xs text-sky-700 font-bold block mt-2">Buka Servo 2 (90°)</span>
                     </button>
 
                     <button onclick="triggerSim('residu')" class="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 hover:bg-rose-50/80 text-left transition interactive-card group shadow-2xs">
                         <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center mb-2.5 group-hover:scale-110 transition shadow-2xs">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <i data-lucide="cross" class="w-4 h-4"></i>
                         </div>
-                        <span class="block font-black text-sm text-slate-900">3. Residu & B3</span>
-                        <span class="text-xs text-slate-500 block mt-0.5">Sachet Rinso, Baterai & Medis</span>
+                        <span class="block font-black text-sm text-slate-900">3. Limbah Medis</span>
+                        <span class="text-xs text-slate-500 block mt-0.5">Jarum, Infus, Perban, Kasa, Masker &amp; Obat</span>
                         <span class="text-xs text-rose-700 font-bold block mt-2">Buka Servo 3 (90°)</span>
                     </button>
                 </div>
@@ -506,10 +506,10 @@
 
                 <!-- 3 Dense Metric Cards -->
                 <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white">
-                    <!-- Card 1: Kompartemen Target -->
+                    <!-- Card 1: Target Tong Sampah -->
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider mb-1">Target Kompartemen</span>
-                        <span id="simResultTargetBin" class="text-sm font-black text-slate-900 block truncate">Tong 1: Organik</span>
+                        <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider mb-1">Target Tong Sampah</span>
+                        <span id="simResultTargetBin" class="text-sm font-black text-slate-900 block truncate">Tong Sampah 1: Organik</span>
                         <span id="simResultTargetSub" class="text-[11px] font-semibold text-emerald-600 block mt-0.5">Aktuator Servo 1 (Hijau)</span>
                     </div>
 
@@ -768,8 +768,8 @@
                 resBox.className = 'mt-5 rounded-2xl border border-emerald-200 transition-all duration-300 overflow-hidden shadow-sm animate-card-slide bg-white';
                 resHeader.className = 'px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-emerald-50/60';
                 iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center font-black text-white shadow-xs bg-emerald-600';
-                catEl.innerHTML = '<span class="text-emerald-800 font-black text-base">KOMPARTEMEN 1 — ORGANIK</span>';
-                targetBinEl.innerText = 'Tong 1: Organik (Hijau)';
+                catEl.innerHTML = '<span class="text-emerald-800 font-black text-base">TONG SAMPAH 1 — ORGANIK</span>';
+                targetBinEl.innerText = 'Tong Sampah 1: Organik (Hijau)';
                 targetSubEl.innerText = 'Aktuator Servo 1 • Pin GPIO 12';
                 targetSubEl.className = 'text-[11px] font-semibold text-emerald-700 block mt-0.5';
                 servoEl.innerText = res.servo_action || 'BUKA TUTUP TONG 1 (ORGANIK)';
@@ -780,11 +780,11 @@
                 resBox.className = 'mt-5 rounded-2xl border border-rose-200 transition-all duration-300 overflow-hidden shadow-sm animate-card-slide bg-white';
                 resHeader.className = 'px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-rose-100 bg-rose-50/60';
                 iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center font-black text-white shadow-xs bg-rose-600';
-                catEl.innerHTML = '<span class="text-rose-800 font-black text-base">KOMPARTEMEN 3 — RESIDU & B3</span>';
-                targetBinEl.innerText = 'Tong 3: Residu & B3 (Merah)';
+                catEl.innerHTML = '<span class="text-rose-800 font-black text-base">TONG SAMPAH 3 — LIMBAH MEDIS</span>';
+                targetBinEl.innerText = 'Tong Sampah 3: Limbah Medis (Merah)';
                 targetSubEl.innerText = 'Aktuator Servo 3 • Pin GPIO 15';
                 targetSubEl.className = 'text-[11px] font-semibold text-rose-700 block mt-0.5';
-                servoEl.innerText = res.servo_action || 'BUKA TUTUP TONG 3 (RESIDU/B3)';
+                servoEl.innerText = res.servo_action || 'BUKA TUTUP TONG 3 (LIMBAH MEDIS)';
                 servoEl.className = 'text-sm font-black text-rose-700 block truncate';
                 servoAngleEl.innerText = 'Sudut Aktuator: 90° (Tutup Terbuka)';
                 if (confBar) confBar.className = 'h-1.5 rounded-full transition-all duration-500 bg-rose-500';
@@ -792,11 +792,11 @@
                 resBox.className = 'mt-5 rounded-2xl border border-sky-200 transition-all duration-300 overflow-hidden shadow-sm animate-card-slide bg-white';
                 resHeader.className = 'px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 bg-sky-50/60';
                 iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center font-black text-white shadow-xs bg-sky-600';
-                catEl.innerHTML = '<span class="text-sky-800 font-black text-base">KOMPARTEMEN 2 — DAUR ULANG</span>';
-                targetBinEl.innerText = 'Tong 2: Daur Ulang (Biru)';
+                catEl.innerHTML = '<span class="text-sky-800 font-black text-base">TONG SAMPAH 2 — NON-ORGANIK</span>';
+                targetBinEl.innerText = 'Tong Sampah 2: Non-Organik (Biru)';
                 targetSubEl.innerText = 'Aktuator Servo 2 • Pin GPIO 13';
                 targetSubEl.className = 'text-[11px] font-semibold text-sky-700 block mt-0.5';
-                servoEl.innerText = res.servo_action || 'BUKA TUTUP TONG 2 (DAUR ULANG)';
+                servoEl.innerText = res.servo_action || 'BUKA TUTUP TONG 2 (NON-ORGANIK)';
                 servoEl.className = 'text-sm font-black text-sky-700 block truncate';
                 servoAngleEl.innerText = 'Sudut Aktuator: 90° (Tutup Terbuka)';
                 if (confBar) confBar.className = 'h-1.5 rounded-full transition-all duration-500 bg-sky-500';
@@ -916,15 +916,15 @@
                 srcLabel = '🎯 YOLO AI: ' + yoloIndo;
                 badgeEl.className = 'text-xs px-3 py-1 rounded-full font-bold bg-indigo-100 text-indigo-900 border border-indigo-200 shadow-2xs';
             } else if (src.includes('semantic_analysis')) {
-                if (src.includes('organik')) srcLabel = '🌿 Sampel Organik Terverifikasi';
-                else if (src.includes('residu')) srcLabel = '⚠️ Sampel Residu / B3 Terverifikasi';
-                else srcLabel = '♻️ Sampel Daur Ulang Terverifikasi';
+                if (src.includes('organik') && !src.includes('non-organik')) srcLabel = '🌿 Sampel Organik Terverifikasi';
+                else if (src.includes('medis') || src.includes('residu')) srcLabel = '🩺 Sampel Limbah Medis Terverifikasi';
+                else srcLabel = '♻️ Sampel Non-Organik Terverifikasi';
                 badgeEl.className = 'text-xs px-3 py-1 rounded-full font-bold bg-slate-200 text-slate-800 border border-slate-300 shadow-2xs';
             } else if (src.includes('filename')) {
                 srcLabel = '🏷️ Label Sampel Terverifikasi';
                 badgeEl.className = 'text-xs px-3 py-1 rounded-full font-bold bg-slate-200 text-slate-800 border border-slate-300 shadow-2xs';
             } else {
-                srcLabel = '🔍 Deteksi Cerdas 3 Kompartemen';
+                srcLabel = '🔍 Deteksi Cerdas 3 Tong Sampah';
                 badgeEl.className = 'text-xs px-3 py-1 rounded-full font-bold bg-slate-200 text-slate-800 border border-slate-300 shadow-2xs';
             }
             badgeEl.innerText = srcLabel;

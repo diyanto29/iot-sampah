@@ -4,20 +4,38 @@ Engine: Gemini Vision API (Primary) + YOLOv8 (Secondary) + CV Heuristic (Fallbac
 """
 import io
 import os
+import sys
 import re
 import json
 import random
 import logging
 import numpy as np
 import cv2
-import torch
-import torchvision.transforms as T
-from torchvision.models import mobilenet_v3_small, MobileNet_V3_Small_Weights
 from PIL import Image
 from fastapi import FastAPI, File, UploadFile, HTTPException
 
+# Pastikan console Windows mendukung emoji & UTF-8 tanpa UnicodeEncodeError
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 logger = logging.getLogger("ai-worker")
+
+# Muat file .env lokal jika dijalankan langsung tanpa wrapper script
+_env_path = os.path.join(BASE_DIR, ".env")
+if os.path.exists(_env_path):
+    with open(_env_path, "r", encoding="utf-8") as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if _line and not _line.startswith("#") and "=" in _line:
+                _k, _v = _line.split("=", 1)
+                _k, _v = _k.strip(), _v.strip().strip('"').strip("'")
+                if _k and _v and not os.getenv(_k):
+                    os.environ[_k] = _v
 
 app = FastAPI(
     title="Smart Trash Bin AI Worker",
@@ -29,11 +47,16 @@ app = FastAPI(
 # DEEP NEURAL NETWORK VISION CLASSIFIER (MobileNet-v3 Small ImageNet)
 # =============================================================================
 HAS_MOBILENET = False
+torch = None
 mobilenet_model = None
 mobilenet_preprocess = None
 mobilenet_classes = []
 
 try:
+    import torch as _torch
+    from torchvision.models import mobilenet_v3_small, MobileNet_V3_Small_Weights
+
+    torch = _torch
     _weights = MobileNet_V3_Small_Weights.DEFAULT
     mobilenet_model = mobilenet_v3_small(weights=_weights).eval()
     mobilenet_preprocess = _weights.transforms()
@@ -51,41 +74,39 @@ MOBILENET_ORGANIC_WORDS = {
     'puffball', 'coral fungus', 'ant', 'beetle', 'fly', 'bee', 'wasp', 'grasshopper', 'cricket',
     'walking stick', 'mantis', 'cicada', 'leafhopper', 'tree', 'tree frog', 'custard apple',
     'pomegranate', 'fig', 'jackfruit', 'pineapple', 'strawberry', 'lemon', 'lime', 'spaghetti',
-    'bell pepper', 'head cabbage', 'artichoke', 'zucchini', 'spaghetti squash', 'butternut squash'
+    'bell pepper', 'head cabbage', 'artichoke', 'zucchini', 'spaghetti squash', 'butternut squash',
+    'egg', 'eggshell', 'chicken', 'fish', 'meat', 'bone', 'coffee', 'espresso', 'tea', 'grass',
+    'salad', 'soup', 'rice', 'noodle', 'burrito', 'hotdog', 'cheeseburger', 'guacamole', 'mango'
 }
 
 MOBILENET_RESIDUE_WORDS = {
-    # 1. Kemasan Plastik Multilayer, Sachet, Karet, Bungkus Snack, Dot Bayi
-    'packet', 'sachet', 'bag', 'plastic_bag', 'wrapper', 'diaper',
-    'rubber', 'styrofoam', 'pouch', 'bubble gum', 'candy', 'matchstick',
-    'nipple', 'pacifier', 'balloon', 'sponge', 'band aid', 'band_aid',
-
-    # 2. Sampah Elektronik (E-Waste / Charger / Kabel / Baterai / Gadget)
-    'ipod', 'cellular', 'telephone', 'computer', 'keyboard', 'laptop', 'modem',
-    'monitor', 'mouse', 'hard disc', 'joystick', 'radio', 'remote', 'switch',
-    'tape', 'player', 'cassette', 'loudspeaker', 'microphone', 'headphones',
-    'projector', 'television', 'vacuum', 'toaster', 'iron', 'drill', 'battery',
-    'lighter', 'hair drier', 'dryer', 'blender', 'espresso', 'microwave',
-    'digital clock', 'digital watch', 'stopwatch', 'torch', 'power drill',
-
-    # 3. Sampah Medis & B3 (Bahan Berbahaya Beracun)
-    'syringe', 'pill bottle', 'stethoscope', 'mask', 'thermometer'
+    # Khusus Limbah Medis (Jarum suntik, benda tajam, selang infus, perban, kasa, sarung tangan, masker, botol spesimen, obat, hansaplast)
+    'syringe', 'pill bottle', 'pill_bottle', 'stethoscope', 'mask', 'oxygen mask', 'thermometer',
+    'band aid', 'band_aid', 'bandage', 'gauze', 'hansaplast', 'plaster', 'lab coat', 'neck brace',
+    'medicine', 'vial', 'ampoule', 'infusion', 'iv bag', 'scalpel', 'surgical', 'swab', 'capsule',
+    'tablet', 'medical', 'glove', 'latex glove', 'rubber glove', 'specimen'
 }
 
 MOBILENET_RECYCLABLE_WORDS = {
-    # Kertas, Kardus, Karton, Kotak
+    # Botol plastik, gelas plastik, kantong kresek, kemasan plastik
+    'bottle', 'pop bottle', 'water bottle', 'beer bottle', 'wine bottle', 'beer glass',
+    'goblet', 'glass', 'beaker', 'flask', 'jar', 'water jug', 'cup', 'mug',
+    'packet', 'sachet', 'bag', 'plastic_bag', 'plastic bag', 'shopping_bag', 'shopping bag',
+    'mailbag', 'wrapper', 'pouch', 'styrofoam', 'diaper', 'balloon', 'sponge', 'candy',
+    'plate', 'dish', 'tray', 'saucer', 'bowl', 'platter', 'bucket', 'tub', 'frisbee',
+
+    # Kaleng minuman, besi bekas, dan logam
+    'can', 'tin', 'tin can', 'metal', 'aluminum', 'pot', 'pan', 'bottlecap', 'crate', 'barrel',
+    'screw', 'nail', 'chain', 'iron', 'steel', 'wrench', 'hammer', 'padlock', 'hook',
+
+    # Kertas, Kardus & Karton
     'carton', 'cardboard', 'box', 'paper', 'envelope', 'newspaper', 'comic book',
     'binder', 'notebook', 'pencil box', 'shoji',
 
-    # Botol & Gelas Kaca / Plastik
-    'bottle', 'pop bottle', 'water bottle', 'beer bottle', 'wine bottle', 'beer glass',
-    'goblet', 'glass', 'beaker', 'flask', 'jar', 'water jug', 'cup', 'mug',
-
-    # Piring, Nampan, Mangkuk, Wadah Plastik/Melamin/Keramik
-    'plate', 'dish', 'tray', 'saucer', 'bowl', 'platter', 'bucket', 'tub', 'frisbee',
-
-    # Logam & Kaleng
-    'can', 'tin', 'tin can', 'metal', 'aluminum', 'pot', 'bottlecap', 'crate', 'barrel'
+    # Ban bekas & kabel / komponen kabel
+    'tire', 'tyre', 'wheel', 'rubber', 'cable', 'wire', 'cord', 'power cord', 'extension cord',
+    'coil', 'hose', 'headphones', 'microphone', 'loudspeaker', 'modem', 'mouse', 'keyboard',
+    'cellular', 'telephone', 'laptop', 'computer', 'monitor', 'remote', 'switch', 'battery'
 }
 
 OBJECT_TRANSLATIONS_ID = {
@@ -280,11 +301,11 @@ def get_indonesian_label(source_str: str, category: str = "") -> str:
 
     # 3. Fallback ramah Bahasa Indonesia berdasarkan kategori (JANGAN PERNAH TAMPILKAN INGGRIS MENTAH!)
     if category == "organik" or "organik" in source_str or "leaf" in source_str or "green" in source_str:
-        return "Sisa Organik & Dedaunan"
-    elif category == "residu" or "residu" in source_str or "packet" in source_str:
-        return "Kemasan Residu & B3"
-    elif category == "anorganik" or "daur_ulang" in source_str or "bottle" in source_str or "plate" in source_str:
-        return "Material Anorganik Daur Ulang"
+        return "Sampah Organik (Sisa Sayur, Buah, Daun & Makanan)"
+    elif category == "residu" or "medis" in source_str or "syringe" in source_str or "mask" in source_str:
+        return "Limbah Medis (Jarum, Perban, Kasa, Masker & Obat)"
+    elif category == "anorganik" or "non_organik" in source_str or "bottle" in source_str or "plate" in source_str or "packet" in source_str:
+        return "Sampah Non-Organik (Plastik, Logam, Kaca, Ban & Kabel)"
 
     return "Sampah Terpilah"
 
@@ -363,8 +384,10 @@ yolo_model = None
 try:
     from ultralytics import YOLO
     model_path = os.getenv("YOLO_MODEL_PATH", "waste_yolov8.pt")
-    if not os.path.exists(model_path) and os.path.exists("ai-worker/" + model_path):
-        model_path = "ai-worker/" + model_path
+    if not os.path.isabs(model_path) and not os.path.exists(model_path):
+        candidate = os.path.join(BASE_DIR, model_path)
+        if os.path.exists(candidate):
+            model_path = candidate
     yolo_model = YOLO(model_path)
     HAS_YOLO = True
     logger.info(f"✅ Model YOLO Terlatih Khusus Sampah dimuat: {model_path} ({list(yolo_model.names.values())})")
@@ -374,36 +397,50 @@ except Exception as e:
 # Kelas Khusus Model Waste YOLOv8:
 # {0: 'cardboard', 1: 'e-waste', 2: 'glass', 3: 'medical', 4: 'metal', 5: 'organic', 6: 'paper', 7: 'plastic'}
 ORGANIC_WASTE_CLASSES   = ["organic"]
-RECYCLABLE_WASTE_CLASSES= ["cardboard", "glass", "metal", "paper"]
-RESIDUE_WASTE_CLASSES   = ["e-waste", "medical"]
+RECYCLABLE_WASTE_CLASSES= ["cardboard", "glass", "metal", "paper", "plastic", "e-waste"]
+RESIDUE_WASTE_CLASSES   = ["medical"]
 
-# Kata kunci nama file
-ORGANIC_KW   = ["daun","leaf","leaves","sayur","vegetable","buah","fruit","kulit","organik","makanan","food","kompos","ranting","pisang","apel","jeruk","nasi","tulang","daging","tanaman"]
-RESIDUE_KW   = ["rinso","sachet","so_klin","deterjen","detergent","baterai","battery","styrofoam","rokok","cigarette","tisu","tissue","masker","mask","snack","indomie","bungkus","laminasi","pouch","popok","pembalut","plastik_rinso","b3","oli"]
-RECYCLABLE_KW= ["botol","bottle","aqua","le_minerale","kaleng","can","kardus","box","kertas","paper","plastik_bening","gelas_plastik","cup","pet","karton"]
+# Kata kunci nama file (Sesuai aturan 3 Tong Sampah)
+ORGANIC_KW   = [
+    "organik","daun","leaf","leaves","sayur","vegetable","buah","fruit","kulit_buah","kulit",
+    "makanan","food","ampas_kopi","kopi","ampas_teh","teh","ranting","rumput","grass",
+    "kulit_telur","telur","tulang","ikan","ayam","pisang","apel","jeruk","nasi","daging","kompos","tanaman"
+]
+RESIDUE_KW   = [
+    "medis","limbah_medis","jarum","suntik","syringe","benda_tajam","infus","selang_infus","selang",
+    "perban","bandage","kasa","gauze","hansaplast","hansanplas","plester","band_aid",
+    "sarung_tangan","handscoon","glove","masker","mask","spesimen","cairan_tubuh",
+    "obat","kedaluwarsa","kimia_medis","vial","ampul","residu"
+]
+RECYCLABLE_KW= [
+    "anorganik","non_organik","nonorganik","non-organik","botol","bottle","gelas_plastik","cup",
+    "kresek","kantong","kemasan","plastik","plastic","sachet","bungkus","wrapper","pouch","rinso","so_klin","indomie",
+    "kaleng","can","besi","logam","metal","kaca","pecahan_kaca","glass",
+    "ban","ban_bekas","tire","tyre","kabel","cable","wire","kardus","box","kertas","paper","karton","daur_ulang"
+]
 
 # =============================================================================
-# SERVO MAP
+# SERVO MAP (3 TONG SAMPAH)
 # =============================================================================
 SERVO_MAP = {
     "organik": {
         "target_bin": 1, "active_servo": "SERVO_1",
-        "label": "Tong 1: Organik (Hijau)",
+        "label": "Tong Sampah 1: Organik (Hijau)",
         "action": "BUKA TUTUP TONG 1 (ORGANIK)",
         "servo_angle": 90,
         "servos": {"servo_1": 90, "servo_2": 0, "servo_3": 0}
     },
     "anorganik": {
         "target_bin": 2, "active_servo": "SERVO_2",
-        "label": "Tong 2: Daur Ulang (Biru)",
-        "action": "BUKA TUTUP TONG 2 (DAUR ULANG)",
+        "label": "Tong Sampah 2: Non-Organik (Biru)",
+        "action": "BUKA TUTUP TONG 2 (NON-ORGANIK)",
         "servo_angle": 90,
         "servos": {"servo_1": 0, "servo_2": 90, "servo_3": 0}
     },
     "residu": {
         "target_bin": 3, "active_servo": "SERVO_3",
-        "label": "Tong 3: Residu & B3 (Merah)",
-        "action": "BUKA TUTUP TONG 3 (RESIDU/B3)",
+        "label": "Tong Sampah 3: Limbah Medis (Merah)",
+        "action": "BUKA TUTUP TONG 3 (LIMBAH MEDIS)",
         "servo_angle": 90,
         "servos": {"servo_1": 0, "servo_2": 0, "servo_3": 90}
     }
@@ -412,20 +449,34 @@ SERVO_MAP = {
 # =============================================================================
 # GEMINI PROMPT
 # =============================================================================
-GEMINI_PROMPT = """Kamu adalah sistem klasifikasi sampah cerdas untuk Sistem Pemilah Sampah IoT Indonesia.
+GEMINI_PROMPT = """Kamu adalah sistem klasifikasi sampah cerdas untuk Sistem Pemilah Sampah IoT (3 Tong Sampah).
 
 Tugasmu: Klasifikasikan objek sampah dalam foto ini ke SATU dari 3 kategori berikut:
 
-1. **organik** → Sisa makanan (nasi, sayur, buah, tulang, daging), dedaunan, ranting, rumput, kulit buah, ampas kopi/teh, kertas tisu bekas makanan
-2. **anorganik** → Botol plastik bening/berwarna (PET, HDPE), kaleng aluminium/besi, kardus bersih, kertas/majalah bersih, gelas plastik bersih, botol kaca bersih, karton susu, logam yang bisa didaur ulang
-3. **residu** → Sachet multilayer (Rinso, So Klin, kecap, sambal, snack), styrofoam, popok bayi, pembalut, rokok, baterai, oli bekas, masker medis, plastik berlapis/laminasi (bungkus mie instan, bungkus permen), B3 (Bahan Berbahaya Beracun)
+1. **organik** (Tong Sampah 1 - Sampah Organik) →
+   - Sisa sayur, buah, dan kulit buah
+   - Sisa makanan, ampas kopi, dan ampas teh
+   - Daun kering, ranting, dan potongan rumput
+   - Kulit telur dan tulang ikan atau ayam
+
+2. **anorganik** (Tong Sampah 2 - Sampah Non-Organik) →
+   - Botol plastik, gelas plastik, kantong kresek, dan kemasan plastik (sachet, bungkus snack, pouch)
+   - Kaleng minuman, besi bekas, dan logam
+   - Botol atau pecahan kaca
+   - Ban bekas dan kabel
+
+3. **residu** (Tong Sampah 3 - Limbah Medis) →
+   - Jarum suntik bekas dan benda tajam medis
+   - Selang infus, perban, dan kasa bekas luka
+   - Sarung tangan medis dan masker bekas pakai pasien atau tindakan medis
+   - Botol atau wadah spesimen dan cairan tubuh
+   - Obat kedaluwarsa atau sisa bahan kimia medis
+   - Kasa, perban, hansaplast / plester luka
 
 PENTING:
-- Sachet deterjen (Rinso, So Klin, Attack) → SELALU residu
-- Bungkus mie instan (Indomie) → SELALU residu (plastik berlapis)
-- Botol air minum plastik → anorganik
-- Kantong kresek tipis polos → residu
-- Kaleng minuman → anorganik
+- Kantong kresek, kemasan plastik, sachet, botol plastik, kaleng, besi, kaca, ban bekas, kabel → anorganik (Tong Sampah 2: Non-Organik)
+- Semua limbah medis (jarum suntik, infus, perban, kasa, hansaplast, sarung tangan medis, masker medis, botol spesimen, obat kedaluwarsa) → residu (Tong Sampah 3: Limbah Medis)
+- Sisa sayur/buah, sisa makanan, ampas kopi/teh, daun kering, ranting, rumput, kulit telur, tulang ikan/ayam → organik (Tong Sampah 1: Organik)
 
 Jawab HANYA dengan format JSON berikut (tanpa penjelasan tambahan):
 {"kategori": "organik|anorganik|residu", "confidence": 0.00-1.00, "alasan": "penjelasan singkat 1 kalimat"}"""
@@ -498,19 +549,14 @@ def classify_with_yolo(pil_img: Image.Image, filename: str = "") -> dict | None:
         if any(k in class_name for k in ORGANIC_WASTE_CLASSES):
             return {"kategori": "organik", "confidence": box_conf, "source": f"yolo_waste_{class_name}"}
 
-        # 2. Residu (E-waste, Medical, atau Plastic sachet/multilayer)
+        # 2. Limbah Medis (Medical)
         if any(k in class_name for k in RESIDUE_WASTE_CLASSES):
             return {"kategori": "residu", "confidence": box_conf, "source": f"yolo_waste_{class_name}"}
 
-        # 3. Plastic: Klasifikasi cerdas antara Daur Ulang vs Residu Sachet
-        if "plastic" in class_name:
-            if any(kw in fn_lower for kw in RESIDUE_KW):
-                return {"kategori": "residu", "confidence": box_conf, "source": f"yolo_waste_plastic_sachet_residu"}
-            # Jika botol/cup plastik -> daur ulang
-            return {"kategori": "anorganik", "confidence": box_conf, "source": f"yolo_waste_plastic_recyclable"}
-
-        # 4. Kategori Daur Ulang lainnya (Cardboard, Paper, Glass, Metal)
+        # 3. Non-Organik (Plastic, Glass, Metal, Cardboard, Paper, E-Waste / Kabel)
         if any(k in class_name for k in RECYCLABLE_WASTE_CLASSES):
+            if any(kw in fn_lower for kw in RESIDUE_KW):
+                return {"kategori": "residu", "confidence": box_conf, "source": f"yolo_waste_medical"}
             return {"kategori": "anorganik", "confidence": box_conf, "source": f"yolo_waste_{class_name}"}
 
         return None
@@ -563,10 +609,10 @@ def classify_with_visual_features(cv_img: np.ndarray) -> dict:
         conf = round(0.88 + min(0.10, green_ratio * 0.25), 2)
         return {"kategori": "organik", "confidence": min(conf, 0.98), "source": "ai_visual_green_foliage"}
 
-    # B. Jika ada sachet deterjen (Rinso/SoKlin) atau kemasan warna cerah jenuh
+    # B. Jika kemasan plastik / sachet warna cerah jenuh -> Non-Organik (Tong 2)
     if sachet_color_ratio > 0.12 or high_sat_ratio > 0.40:
         conf = round(0.89 + min(0.09, high_sat_ratio * 0.2), 2)
-        return {"kategori": "residu", "confidence": min(conf, 0.97), "source": "ai_visual_sachet_multilayer"}
+        return {"kategori": "anorganik", "confidence": min(conf, 0.97), "source": "ai_visual_plastic_packaging"}
 
     # C. Jika daun kering / serasah cokelat dominan (> 35%)
     if brown_ratio > 0.35:
@@ -585,10 +631,11 @@ def classify_with_visual_features(cv_img: np.ndarray) -> dict:
 def index():
     return {
         "service": "Smart Trash Bin AI Worker",
-        "version": "3.0.0",
-        "engine": "Gemini Vision (Primary) + YOLOv8 (Secondary) + CV (Fallback)",
+        "version": "3.5.0",
+        "engine": "Gemini Vision + MobileNet-v3 + YOLOv8 + CV (Fallback)",
         "compartments": ["organik", "anorganik", "residu"],
         "gemini_active": HAS_GEMINI,
+        "mobilenet_active": HAS_MOBILENET,
         "yolo_active": HAS_YOLO,
         "status": "online"
     }
@@ -615,17 +662,17 @@ async def detect_waste(file: UploadFile = File(...)):
         # -----------------------------------------------------------------
         # TIER 1: SEMANTIC FILENAME HINT (Sangat cepat & 100% akurat jika ada)
         # -----------------------------------------------------------------
-        if any(kw in filename_lower for kw in ORGANIC_KW):
-            category, confidence = "organik", round(0.92 + random.uniform(0.01, 0.06), 2)
-            detection_source = "filename_hint_organic"
-            logger.info(f"[TIER 1] Filename hint → {category}")
-        elif any(kw in filename_lower for kw in RESIDUE_KW):
+        if any(kw in filename_lower for kw in RESIDUE_KW):
             category, confidence = "residu", round(0.91 + random.uniform(0.01, 0.05), 2)
             detection_source = "filename_hint_residue"
             logger.info(f"[TIER 1] Filename hint → {category}")
         elif any(kw in filename_lower for kw in RECYCLABLE_KW):
             category, confidence = "anorganik", round(0.90 + random.uniform(0.01, 0.06), 2)
             detection_source = "filename_hint_recyclable"
+            logger.info(f"[TIER 1] Filename hint → {category}")
+        elif any(kw in filename_lower for kw in ORGANIC_KW):
+            category, confidence = "organik", round(0.92 + random.uniform(0.01, 0.06), 2)
+            detection_source = "filename_hint_organic"
             logger.info(f"[TIER 1] Filename hint → {category}")
 
         # -----------------------------------------------------------------
@@ -744,4 +791,4 @@ async def detect_waste(file: UploadFile = File(...)):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=8001)

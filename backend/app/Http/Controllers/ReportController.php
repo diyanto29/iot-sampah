@@ -3,40 +3,65 @@
 namespace App\Http\Controllers;
 
 use App\Models\WasteLog;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Http\Response;
 
 class ReportController extends Controller
 {
-    public function exportCsv(Request $request): StreamedResponse
+    public function exportPdf(Request $request): Response
     {
-        $startDate = $request->query('start_date', now()->subDays(30)->toDateString());
-        $endDate = $request->query('end_date', now()->toDateString());
+        $startDate = $request->query('start_date') ?: now()->subDays(30)->toDateString();
+        $endDate = $request->query('end_date') ?: now()->toDateString();
+        $category = $request->query('category');
+        $binId = $request->query('bin_id');
 
-        $fileName = "laporan-pemilahan-sampah-{$startDate}-sd-{$endDate}.csv";
+        $query = WasteLog::with('bin')
+            ->whereBetween('sorted_at', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
+            ->latest('sorted_at');
 
-        return response()->streamDownload(function () use ($startDate, $endDate) {
-            $handle = fopen('php://output', 'w');
+        if ($category && in_array($category, ['organik', 'anorganik', 'residu'])) {
+            $query->where('category', $category);
+        }
 
-            // Header CSV
-            fputcsv($handle, ['ID Log', 'ID Tempat Sampah', 'Kategori', 'Akurasi AI', 'Waktu Pemilahan']);
+        if ($binId) {
+            $query->where('waste_bin_id', $binId);
+        }
 
-            // Stream chunk
-            WasteLog::whereBetween('sorted_at', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
-                ->chunk(500, function ($logs) use ($handle) {
-                    foreach ($logs as $log) {
-                        fputcsv($handle, [
-                            $log->id,
-                            $log->waste_bin_id,
-                            strtoupper($log->category),
-                            ($log->confidence * 100) . '%',
-                            $log->sorted_at->format('Y-m-d H:i:s'),
-                        ]);
-                    }
-                });
+        $logs = $query->get();
 
-            fclose($handle);
-        }, $fileName, ['Content-Type' => 'text/csv']);
+        $totalLogs = $logs->count();
+        $organikCount = $logs->where('category', 'organik')->count();
+        $anorganikCount = $logs->where('category', 'anorganik')->count();
+        $residuCount = $logs->where('category', 'residu')->count();
+        $printedAt = now()->format('d M Y, H:i:s');
+
+        $html = view('reports.waste_pdf', compact(
+            'logs',
+            'startDate',
+            'endDate',
+            'totalLogs',
+            'organikCount',
+            'anorganikCount',
+            'residuCount',
+            'printedAt'
+        ))->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'DejaVu Sans');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $fileName = "laporan-pemilahan-sampah-{$startDate}-sd-{$endDate}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ]);
     }
 }
-

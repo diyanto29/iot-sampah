@@ -12,6 +12,9 @@ import random
 import io
 from PIL import Image, ImageDraw
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 LARAVEL_API_URL = "http://localhost:8000/api/predict"
 TELEMETRY_API_URL = "http://localhost:8000/api/telemetry/capacity"
 
@@ -49,7 +52,7 @@ def test_prediction(category_type="organik"):
     try:
         files = {"file": (f"sample_{category_type}.jpg", buf.getvalue(), "image/jpeg")}
         data = {"device_id": "BIN-01"}
-        res = requests.post(LARAVEL_API_URL, files=files, data=data, timeout=5)
+        res = requests.post(LARAVEL_API_URL, files=files, data=data, timeout=15)
         print("-> Respon Prediksi:", res.status_code, res.json())
     except Exception as e:
         print("-> Gagal mengirim prediksi:", e)
@@ -94,7 +97,7 @@ def run_webcam():
             data = {"device_id": "BIN-01"}
             print("\n[Mengirim Foto Webcam ke Laravel...]")
             try:
-                res = requests.post(LARAVEL_API_URL, files=files, data=data, timeout=5)
+                res = requests.post(LARAVEL_API_URL, files=files, data=data, timeout=15)
                 print("Hasil:", res.json())
             except Exception as e:
                 print("Error:", e)

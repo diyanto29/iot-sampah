@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Monitoring 3 Kompartemen')
-@section('page-title', 'Dashboard Pemantauan & Kapasitas (3 Kompartemen)')
-@section('page-subtitle', 'Monitoring kapasitas real-time 3 jenis sampah (Organik, Anorganik Daur Ulang, Residu & B3) dan telemetri IoT kampus')
+@section('title', 'SISTEM INFORMASI MONITORING')
+@section('page-title', 'SISTEM INFORMASI MONITORING')
+@section('page-subtitle', 'Monitoring kapasitas real-time 3 jenis sampah (Organik, Non-Organik, dan Limbah Medis) dan telemetri IoT')
 
 @section('content')
 <div class="space-y-6">
@@ -15,8 +15,8 @@
                     ⚠️
                 </div>
                 <div>
-                    <h4 class="font-extrabold text-sm tracking-tight">Perhatian: Terdapat {{ $pendingCount }} Insiden Kompartemen Sampah Penuh!</h4>
-                    <p class="text-xs text-rose-100">Kapasitas volume telah mencapai $\ge 90\%$. Petugas kebersihan diharapkan segera melakukan pengosongan.</p>
+                    <h4 class="font-extrabold text-sm tracking-tight">Perhatian: Terdapat {{ $pendingCount }} Insiden Tong Sampah Penuh!</h4>
+                    <p class="text-xs text-rose-100">Kapasitas volume telah mencapai ≥ 90%. Petugas kebersihan diharapkan segera melakukan pengosongan.</p>
                 </div>
             </div>
             <a href="{{ route('alerts.index') }}" class="px-4 py-2 rounded-xl bg-white text-rose-700 hover:bg-rose-50 text-xs font-bold transition shadow-xs whitespace-nowrap self-start sm:self-auto flex items-center gap-1.5">
@@ -56,10 +56,10 @@
             </div>
         </div>
 
-        <!-- Stat 3: Sampah Anorganik (Daur Ulang) -->
+        <!-- Stat 3: Sampah Non-Organik -->
         <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs interactive-card flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Daur Ulang</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Non-Organik</span>
                 <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-anorganik">{{ $totalAnorganik }}</div>
                 <span class="text-[11px] text-slate-500 mt-0.5 block" id="stat-anorganik-sub">
                     {{ $totalLogs > 0 ? round(($totalAnorganik / $totalLogs) * 100) : 0 }}% dari total
@@ -70,17 +70,17 @@
             </div>
         </div>
 
-        <!-- Stat 4: Sampah Residu & B3 -->
+        <!-- Stat 4: Limbah Medis -->
         <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs interactive-card flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-rose-600">Residu & B3</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-rose-600">Limbah Medis</span>
                 <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-residu">{{ $totalResidu }}</div>
                 <span class="text-[11px] text-slate-500 mt-0.5 block" id="stat-residu-sub">
                     {{ $totalLogs > 0 ? round(($totalResidu / $totalLogs) * 100) : 0 }}% dari total
                 </span>
             </div>
             <div class="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
-                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                <i data-lucide="cross" class="w-5 h-5"></i>
             </div>
         </div>
 
@@ -99,9 +99,9 @@
         </div>
     </section>
 
-    <!-- 2. TRIPLE BIN LIVE CAPACITY GAUGES (3 KOMPARTEMEN) -->
+    <!-- 2. TRIPLE BIN LIVE CAPACITY GAUGES (3 TONG SAMPAH) -->
     <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <!-- 1. Kompartemen Organik -->
+        <!-- 1. Tong Sampah Organik -->
         <div id="card-organik" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs interactive-card relative overflow-hidden transition-all duration-300">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -109,8 +109,8 @@
                         <i data-lucide="leaf" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h2 class="text-base font-bold text-slate-900">1. Organik (Hijau)</h2>
-                        <p class="text-xs text-slate-500">Sisa makanan, kulit buah & dedaunan</p>
+                        <h2 class="text-base font-bold text-slate-900">1. Tong Organik (Hijau)</h2>
+                        <p class="text-xs text-slate-500">Sayur, buah, makanan, ampas kopi/teh, daun &amp; tulang</p>
                     </div>
                 </div>
                 <span id="badge-org" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -144,7 +144,7 @@
             </div>
         </div>
 
-        <!-- 2. Kompartemen Anorganik / Daur Ulang -->
+        <!-- 2. Tong Sampah Non-Organik -->
         <div id="card-anorganik" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs interactive-card relative overflow-hidden transition-all duration-300">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -152,8 +152,8 @@
                         <i data-lucide="package" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h2 class="text-base font-bold text-slate-900">2. Daur Ulang (Kuning/Biru)</h2>
-                        <p class="text-xs text-slate-500">Botol PET, kaleng, kardus & kertas</p>
+                        <h2 class="text-base font-bold text-slate-900">2. Tong Non-Organik (Biru)</h2>
+                        <p class="text-xs text-slate-500">Plastik, kresek, kaleng, logam, kaca, ban &amp; kabel</p>
                     </div>
                 </div>
                 <span id="badge-anorg" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
@@ -181,22 +181,22 @@
             <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span class="flex items-center gap-1">
                     <i data-lucide="unlock" class="w-3.5 h-3.5 text-sky-600"></i>
-                    Aktuator: <strong class="text-slate-700 font-semibold">Servo 2 (Tutup Daur Ulang)</strong>
+                    Aktuator: <strong class="text-slate-700 font-semibold">Servo 2 (Tutup Non-Organik)</strong>
                 </span>
                 <span class="text-[11px] font-medium text-slate-400">Ambang: 90%</span>
             </div>
         </div>
 
-        <!-- 3. Kompartemen Residu & B3 -->
+        <!-- 3. Tong Sampah Limbah Medis -->
         <div id="card-residu" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs interactive-card relative overflow-hidden transition-all duration-300">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
-                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        <i data-lucide="cross" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h2 class="text-base font-bold text-slate-900">3. Residu & B3 (Merah)</h2>
-                        <p class="text-xs text-slate-500">Baterai, sachet laminasi, styrofoam</p>
+                        <h2 class="text-base font-bold text-slate-900">3. Tong Limbah Medis (Merah)</h2>
+                        <p class="text-xs text-slate-500">Jarum suntik, infus, perban, kasa, masker, obat &amp; hansaplast</p>
                     </div>
                 </div>
                 <span id="badge-res" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
@@ -224,7 +224,7 @@
             <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span class="flex items-center gap-1">
                     <i data-lucide="unlock" class="w-3.5 h-3.5 text-rose-600"></i>
-                    Aktuator: <strong class="text-slate-700 font-semibold">Servo 3 (Tutup Residu)</strong>
+                    Aktuator: <strong class="text-slate-700 font-semibold">Servo 3 (Tutup Limbah Medis)</strong>
                 </span>
                 <span class="text-[11px] font-medium text-slate-400">Ambang: 90%</span>
             </div>
@@ -237,10 +237,10 @@
         <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs interactive-card lg:col-span-1 flex flex-col justify-between">
             <div>
                 <div class="flex items-center justify-between mb-2">
-                    <h3 class="text-sm font-bold text-slate-900">Distribusi 3 Jenis Sampah</h3>
+                    <h3 class="text-sm font-bold text-slate-900">Distribusi 3 Tong Sampah</h3>
                     <span class="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded">Rasio Volume</span>
                 </div>
-                <p class="text-xs text-slate-500 mb-4">Komposisi sampah Organik, Daur Ulang, dan Residu/B3.</p>
+                <p class="text-xs text-slate-500 mb-4">Komposisi sampah Organik, Non-Organik, dan Limbah Medis.</p>
             </div>
 
             <div class="w-56 h-56 mx-auto relative flex items-center justify-center my-2">
@@ -254,11 +254,11 @@
                 </div>
                 <div class="p-2.5 rounded-xl bg-sky-50/60 border border-sky-100">
                     <span class="block text-sky-700 font-bold text-base" id="chart-anorg-val">{{ $totalAnorganik }}</span>
-                    <span class="text-[10px] text-sky-600 font-medium">Daur Ulang</span>
+                    <span class="text-[10px] text-sky-600 font-medium">Non-Organik</span>
                 </div>
                 <div class="p-2.5 rounded-xl bg-rose-50/60 border border-rose-100">
                     <span class="block text-rose-700 font-bold text-base" id="chart-res-val">{{ $totalResidu }}</span>
-                    <span class="text-[10px] text-rose-600 font-medium">Residu/B3</span>
+                    <span class="text-[10px] text-rose-600 font-medium">Limbah Medis</span>
                 </div>
             </div>
         </div>
@@ -304,11 +304,11 @@
                                         </span>
                                     @elseif($log->category === 'residu')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                            <i data-lucide="trash-2" class="w-3 h-3"></i> RESIDU / B3
+                                            <i data-lucide="cross" class="w-3 h-3"></i> LIMBAH MEDIS
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                                            <i data-lucide="package" class="w-3 h-3"></i> DAUR ULANG
+                                            <i data-lucide="package" class="w-3 h-3"></i> NON-ORGANIK
                                         </span>
                                     @endif
                                 </td>
@@ -351,7 +351,7 @@
     const ratioChart = new Chart(ctx, {
         type: 'doughnut',
         data: {
-            labels: ['Organik', 'Daur Ulang', 'Residu/B3'],
+            labels: ['Organik', 'Non-Organik', 'Limbah Medis'],
             datasets: [{
                 data: [{{ $totalOrganik }}, {{ $totalAnorganik }}, {{ $totalResidu }}],
                 backgroundColor: ['#10b981', '#0ea5e9', '#f43f5e'],
@@ -437,16 +437,16 @@
                         labelText = 'ORGANIK';
                     } else if (log.category === 'residu') {
                         badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
-                        iconName = 'trash-2';
+                        iconName = 'cross';
                         barColor = 'bg-rose-500';
                         servoAction = '<span class="text-rose-700 font-bold">SERVO 3 BUKA</span>';
-                        labelText = 'RESIDU / B3';
+                        labelText = 'LIMBAH MEDIS';
                     } else {
                         badgeClass = 'bg-sky-50 text-sky-700 border-sky-200';
                         iconName = 'package';
                         barColor = 'bg-sky-500';
                         servoAction = '<span class="text-sky-700 font-bold">SERVO 2 BUKA</span>';
-                        labelText = 'DAUR ULANG';
+                        labelText = 'NON-ORGANIK';
                     }
 
                     return `

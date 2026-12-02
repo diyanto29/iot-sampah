@@ -36,5 +36,5 @@ Route::post('/users', [UserController::class, 'store'])->name('users.store');
 Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
 Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
 
-// Laporan & Rekapitulasi CSV
-Route::get('/reports/waste/export', [ReportController::class, 'exportCsv'])->name('reports.waste.export');
+// Laporan & Rekapitulasi PDF
+Route::get('/reports/waste/export', [ReportController::class, 'exportPdf'])->name('reports.waste.export');

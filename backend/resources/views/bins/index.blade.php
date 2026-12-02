@@ -51,11 +51,11 @@
                         </div>
                     </div>
 
-                    <!-- Progress Bar Kapasitas Terkini (3 Kompartemen) -->
+                    <!-- Progress Bar Kapasitas Terkini (3 Tong Sampah) -->
                     <div class="mt-4 space-y-2">
                         <div>
                             <div class="flex justify-between text-[11px] mb-1">
-                                <span class="font-semibold text-emerald-700">1. Organik:</span>
+                                <span class="font-semibold text-emerald-700">1. Tong Organik:</span>
                                 <strong class="font-mono text-slate-800">{{ $bin->current_organik }}%</strong>
                             </div>
                             <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
@@ -65,7 +65,7 @@
 
                         <div>
                             <div class="flex justify-between text-[11px] mb-1">
-                                <span class="font-semibold text-sky-700">2. Daur Ulang:</span>
+                                <span class="font-semibold text-sky-700">2. Tong Non-Organik:</span>
                                 <strong class="font-mono text-slate-800">{{ $bin->current_anorganik }}%</strong>
                             </div>
                             <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
@@ -75,7 +75,7 @@
 
                         <div>
                             <div class="flex justify-between text-[11px] mb-1">
-                                <span class="font-semibold text-rose-700">3. Residu & B3:</span>
+                                <span class="font-semibold text-rose-700">3. Tong Limbah Medis:</span>
                                 <strong class="font-mono text-slate-800">{{ $bin->current_residu }}%</strong>
                             </div>
                             <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
